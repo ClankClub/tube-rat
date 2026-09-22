@@ -1,0 +1,7 @@
+{
+  "channels": [],
+  "poll_interval_seconds": 3600,
+  "bootstrap_mode": "seed",
+  "state_path": "data/state.json",
+  "max_seen_videos_per_channel": 200
+}

@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tube-rat"
+version = "0.1.0"
+description = "A small self-hosted YouTube channel watcher for Discord."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "ClankClub" }]
+keywords = ["youtube", "discord", "monitoring", "automation"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: Console",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+]
+dependencies = []
+
+[project.urls]
+Repository = "https://github.com/ClankClub/tube-rat"
+Issues = "https://github.com/ClankClub/tube-rat/issues"
+
+[project.scripts]
+tube-rat = "tube_rat.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["tube_rat*"]

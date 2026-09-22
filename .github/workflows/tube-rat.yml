@@ -1,0 +1,30 @@
+name: Tube Rat
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: tube-rat-poll
+  cancel-in-progress: false
+
+jobs:
+  poll:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Poll configured channels
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: python -m tube_rat --once
+      - name: Persist watcher state
+        if: always()
+        run: bash scripts/persist-state.sh
