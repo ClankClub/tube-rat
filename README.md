@@ -1,7 +1,7 @@
 # Tube Rat
 
 Tube Rat is a tiny self-hosted YouTube channel watcher: public upload feeds in,
-Discord notifications out. It is a sibling of [Release Rat](https://github.com/ClankClub/release-rat), built around the same public-signal-watcher pattern:
+Discord notifications out. It is a sibling of [Repo Rat](https://github.com/tdotlab/repo-rat), built around the same public-signal-watcher pattern:
 
 ```text
 public source -> fetch -> detect new items -> remember state -> notify
@@ -70,19 +70,25 @@ scraping.
 The first successful poll for every channel is silent. Tube Rat records the
 currently visible uploads and sends nothing, so enabling a channel does not
 turn Discord into an archaeological dig. Later runs report only unseen videos.
+If a channel deletes something and an older video slides back into its feed,
+that video is history and is not reported.
 
-State lives in `data/state.json` by default. It is written atomically. If a
+State lives in `data/state.json` by default. It is written atomically, after
+every post, so a run that dies halfway does not repeat itself. If a
 Discord delivery fails, the video is deliberately left unseen and retried on a
 later poll. If no webhook is configured, new videos remain pending rather than
 being silently discarded.
 
 YouTube's public feed exposes only a recent upload window. Tube Rat is a
 monitor, not a time machine for recovering six months of missed uploads.
+`max_seen_videos_per_channel` below 50 counts as 50, because forgetting a video
+that is still in the feed would post it again.
 
 ## GitHub Actions
 
 The included workflow runs hourly and can also be started manually from the
-Actions tab.
+Actions tab. Until `config.json` lists a channel it checks nothing, and the log
+says `checked=0`.
 
 1. Add your channel IDs to `config.json` and commit them.
 2. Open **Settings → Secrets and variables → Actions**.
