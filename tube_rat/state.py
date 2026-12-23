@@ -4,6 +4,7 @@ import json
 import os
 import tempfile
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Iterable
 
@@ -12,6 +13,9 @@ from typing import Iterable
 class _ChannelState:
     bootstrapped: bool = False
     seen_video_ids: list[str] = field(default_factory=list)
+    # Publish time of the oldest video in the first poll. Anything older is
+    # history, even if YouTube shows it later because a newer video was deleted.
+    history_before: str | None = None
 
 
 @dataclass
@@ -40,7 +44,12 @@ class WatchState:
                 raise ValueError("state has an invalid channel entry")
             if not all(isinstance(video_id, str) and video_id for video_id in seen_video_ids):
                 raise ValueError("state has an invalid video id")
-            channels[channel_id] = _ChannelState(bootstrapped, _deduplicate(seen_video_ids))
+            history_before = item.get("history_before")
+            if history_before is not None and _timestamp(history_before) is None:
+                raise ValueError("state has an invalid history_before")
+            channels[channel_id] = _ChannelState(
+                bootstrapped, _deduplicate(seen_video_ids), history_before
+            )
         return cls(channels)
 
     def is_bootstrapped(self, channel_id: str) -> bool:
@@ -50,8 +59,18 @@ class WatchState:
         channel = self.channels.get(channel_id)
         return set(channel.seen_video_ids) if channel else set()
 
-    def seed(self, channel_id: str, video_ids: Iterable[str]) -> None:
-        self.channels[channel_id] = _ChannelState(True, _deduplicate(video_ids))
+    def seed(
+        self, channel_id: str, video_ids: Iterable[str], history_before: str | None = None
+    ) -> None:
+        """Remember a channel's current videos, oldest first."""
+        self.channels[channel_id] = _ChannelState(True, _deduplicate(video_ids), history_before)
+
+    def is_history(self, channel_id: str, published_at: str) -> bool:
+        """Return whether a video is older than everything in the first poll."""
+        channel = self.channels.get(channel_id)
+        cutoff = _timestamp(channel.history_before) if channel else None
+        published = _timestamp(published_at)
+        return cutoff is not None and published is not None and published < cutoff
 
     def mark_seen(self, channel_id: str, video_id: str, max_seen: int) -> None:
         if max_seen <= 0:
@@ -69,6 +88,7 @@ class WatchState:
                 channel_id: {
                     "bootstrapped": channel.bootstrapped,
                     "seen_video_ids": channel.seen_video_ids,
+                    **({"history_before": channel.history_before} if channel.history_before else {}),
                 }
                 for channel_id, channel in sorted(self.channels.items())
             },
@@ -94,6 +114,16 @@ class WatchState:
         finally:
             if temporary_path is not None:
                 temporary_path.unlink(missing_ok=True)
+
+
+def _timestamp(value: object) -> datetime | None:
+    if not isinstance(value, str):
+        return None
+    try:
+        parsed = datetime.fromisoformat(value)
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
 
 
 def _deduplicate(video_ids: Iterable[str]) -> list[str]:

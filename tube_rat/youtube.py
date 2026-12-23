@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import time
+from collections.abc import Callable
+from http.client import HTTPException
 from typing import Protocol
-from urllib.error import URLError
 from urllib.parse import quote
 from urllib.request import Request, urlopen
 from xml.etree import ElementTree
@@ -12,6 +14,8 @@ from .models import Channel, Video
 ATOM_NS = "{http://www.w3.org/2005/Atom}"
 YT_NS = "{http://www.youtube.com/xml/schemas/2015}"
 MEDIA_NS = "{http://search.yahoo.com/mrss/}"
+# YouTube's feeds fail now and then, even with a 404 for a channel that exists.
+RETRY_DELAYS_SECONDS = (2.0, 5.0)
 
 
 class TextHttpClient(Protocol):
@@ -19,13 +23,20 @@ class TextHttpClient(Protocol):
 
 
 class UrllibTextClient:
+    def __init__(self, sleep: Callable[[float], None] = time.sleep) -> None:
+        self._sleep = sleep
+
     def get_text(self, url: str, timeout: float) -> str:
         request = Request(url, headers={"User-Agent": "Tube-Rat/0.1"})
-        try:
-            with urlopen(request, timeout=timeout) as response:
-                return response.read().decode("utf-8")
-        except (OSError, URLError, UnicodeDecodeError) as error:
-            raise RuntimeError(f"could not fetch YouTube feed: {error}") from error
+        for delay in (*RETRY_DELAYS_SECONDS, None):
+            try:
+                with urlopen(request, timeout=timeout) as response:
+                    return response.read().decode("utf-8")
+            except (OSError, HTTPException, UnicodeDecodeError) as error:
+                if delay is None:
+                    raise RuntimeError(f"could not fetch YouTube feed: {error}") from error
+                self._sleep(delay)
+        raise AssertionError("unreachable")
 
 
 def feed_url(channel_id: str) -> str:
